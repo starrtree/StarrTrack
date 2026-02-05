@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StarrTrack | Constellation OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;600&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        html, body {
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            overflow: hidden;
+            /* Deep Cosmic Green to Solar Orange Gradient */
+            background: linear-gradient(160deg, #021a12 20%, #0f392b 60%, #ff8c42 100%);
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+
+        /* Cosmic Font Stacks */
+        .font-header { font-family: 'Cinzel', serif; }
+        .font-tech { font-family: 'Orbitron', sans-serif; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.4); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(52, 211, 153, 0.7); }
+
+        /* Animations */
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-enter { animation: fade-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .input-underline {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            transition: border-color 0.3s ease;
+        }
+        .input-underline:focus {
+            outline: none;
+            border-bottom: 1px solid rgba(255,255,255,0.8);
+        }
+
+        /* Canvas z-index */
+        #cosmos {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            mix-blend-mode: screen;
+        }
+
+        /* UI z-index */
+        #ui-layer {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* Widget System Styles */
+        .ui-widget {
+            position: absolute;
+            pointer-events: auto;
+            transition: top 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), 
+                        left 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), 
+                        bottom 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+                        right 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+                        transform 0.4s ease;
+            z-index: 20;
+            width: max-content; 
+            max-width: 320px;
+        }
+        
+        /* Widget Slot Defaults (Updated for better visibility) */
+        #widget-project { top: 80px; left: 40px; }
+        #widget-garden { top: 80px; right: 40px; }
+        #widget-resonance { top: 50%; left: 40px; transform: translateY(-50%); }
+        #widget-quick { top: 50%; right: 40px; transform: translateY(-50%); }
+        #widget-summon { bottom: 80px; right: 40px; }
+
+        .ui-widget.dragging {
+            transition: none; /* Instant follow for drag */
+            z-index: 50;
+            transform: scale(1.05) !important;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.6);
+        }
+
+        .drag-handle {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 24px;
+            height: 24px;
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            cursor: move;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 30;
+        }
+        .ui-widget:hover .drag-handle { opacity: 1; }
+        .drag-handle:hover { background: rgba(255,255,255,0.4); transform: scale(1.1); }
+
+        .energy-btn.active {
+            box-shadow: 0 0 15px currentColor;
+            border-color: currentColor;
+            transform: scale(1.1);
+        }
+        .quick-energy-btn {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: all 0.2s;
+            opacity: 0.6;
+        }
+        .quick-energy-btn:hover { opacity: 1; transform: scale(1.3); }
+        .quick-energy-btn.selected { 
+            opacity: 1; 
+            border-color: white; 
+            transform: scale(1.3); 
+            box-shadow: 0 0 10px currentColor; 
+        }
+
+        /* Vertical Text Utility */
+        .vertical-text {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+        }
+        
+        /* Utility to truly hide overlays */
+        .invisible-overlay {
+            visibility: hidden;
+            pointer-events: none;
+            opacity: 0;
+        }
+        .visible-overlay {
+            visibility: visible;
+            pointer-events: auto;
+            opacity: 1;
+        }
+
+        /* Loading Pulse */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px currentColor; }
+            50% { box-shadow: 0 0 25px currentColor; }
+        }
+        .resonance-full {
+            box-shadow: 0 0 30px #10b981, 0 0 60px #34d399; /* Emerald glow */
+            border-color: #a7f3d0;
+            animation: pulse-glow 2s infinite;
+        }
+        
+        .color-option {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.2s;
+        }
+        .color-option:hover { transform: scale(1.2); }
+        .color-option.selected { border-color: white; transform: scale(1.1); box-shadow: 0 0 10px currentColor; }
+        
+        /* Library Card Specifics */
+        .library-card {
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            max-height: 280px;
+            cursor: pointer;
+        }
+        .library-card.expanded {
+            max-height: 500px;
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.4);
+            transform: scale(1.02);
+            z-index: 20;
+            cursor: default;
+        }
+        
+        /* Firefly Animation for Star Garden */
+        @keyframes firefly-move {
+            0% { transform: translate(0, 0); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translate(100px, -100px); opacity: 0; }
+        }
+        .firefly {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #ffd700;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #ffd700;
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- The Living Canvas -->
+    <canvas id="cosmos"></canvas>
+
+    <!-- UI Overlay (Widget Container) -->
+    <div id="ui-layer">
+        
+        <!-- WIDGET 1: PROJECT SWITCHER -->
+        <div id="widget-project" class="ui-widget glass-panel rounded-2xl p-0">
+            <div class="drag-handle"><i data-lucide="grip-horizontal" class="w-3 h-3 text-white"></i></div>
+            <div class="flex items-center gap-2 p-4 cursor-pointer hover:bg-white/5 transition rounded-2xl group" onclick="toggleProjectMenu()">
+                <div class="p-2 bg-emerald-500/20 rounded-lg border border-emerald-500/30 transition-colors" id="project-icon-container">
+                    <i data-lucide="orbit" class="w-6 h-6 text-emerald-300" id="project-main-icon"></i>
+                </div>
+                <div>
+                    <h1 class="font-header text-lg tracking-[0.2em] text-white" id="current-project-name">STARRTRACK</h1>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
+                        <p class="text-[9px] text-gray-300 font-tech uppercase tracking-widest">Active Orbit</p>
+                    </div>
+                </div>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 ml-2 group-hover:text-white"></i>
+            </div>
+            
+            <!-- Edit Project Button -->
+            <button onclick="openProjectSettings()" class="absolute top-2 right-10 p-2 text-gray-400 hover:text-white transition z-30" title="Settings">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Internal Dropdown (Absolute to widget) -->
+            <div id="project-menu" class="absolute top-full left-0 mt-2 w-full glass-panel rounded-xl overflow-hidden hidden z-50">
+                <div class="p-2 space-y-1" id="project-list"></div>
+                <div class="border-t border-white/10 p-2">
+                    <button onclick="createNewProject()" class="w-full flex items-center justify-center gap-2 py-2 rounded-lg hover:bg-white/10 text-xs font-tech text-emerald-300 interactive transition">
+                        <i data-lucide="plus" class="w-3 h-3"></i> NEW
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- WIDGET 2: STAR GARDEN BUTTON -->
+        <div id="widget-garden" class="ui-widget">
+            <div class="drag-handle"><i data-lucide="grip-horizontal" class="w-3 h-3 text-white"></i></div>
+            <button onclick="toggleLibrary()" class="glass-panel px-5 py-3 rounded-full hover:bg-white/10 transition border-l-4 border-l-emerald-400 group">
+                <span class="font-tech text-xs tracking-widest text-gray-200 group-hover:text-white transition">STARR GARDEN <span class="text-gray-400 mx-2">|</span> <span class="text-white" id="archive-count">0</span></span>
+            </button>
+        </div>
+
+        <!-- WIDGET 3: RESONANCE METER (Adaptive) -->
+        <div id="widget-resonance" class="ui-widget">
+            <div class="drag-handle"><i data-lucide="grip-horizontal" class="w-3 h-3 text-white"></i></div>
+            <!-- Vertical Layout (Default) with Correct IDs -->
+            <div id="resonance-content" class="glass-panel p-2 rounded-full flex flex-col items-center gap-4 h-[300px]">
+                <div id="res-title" class="text-[9px] font-tech text-gray-300 uppercase tracking-widest vertical-text">Resonance</div>
+                <div id="res-bar-container" class="flex-1 w-3 bg-gray-800/30 rounded-full overflow-hidden relative border border-white/10 transition-all duration-500">
+                    <!-- Gradient direction handled via CSS class swapping or inline style update in JS -->
+                    <div id="resonance-bar" class="absolute bg-gradient-to-t from-teal-400 via-emerald-500 to-orange-500 transition-all duration-700 ease-out shadow-[0_0_15px_rgba(255,255,255,0.5)]"></div>
+                </div>
+                <div id="res-info" class="flex flex-col items-center gap-1">
+                    <span class="text-[10px] font-tech text-white font-bold" id="progress-text">0%</span>
+                    <i data-lucide="activity" class="w-4 h-4 text-gray-300"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- WIDGET 4: QUICK SUMMON -->
+        <div id="widget-quick" class="ui-widget">
+            <div class="drag-handle"><i data-lucide="grip-horizontal" class="w-3 h-3 text-white"></i></div>
+            <div class="glass-panel p-4 rounded-xl w-64 flex flex-col gap-3">
+                <div class="flex items-center gap-2 border-b border-white/20 pb-2 mb-2 justify-between">
+                    <div class="flex items-center gap-2">
+                        <!-- Black Rocket with Glow -->
+                        <i data-lucide="rocket" class="w-4 h-4 text-black drop-shadow-[0_0_4px_rgba(255,255,255,0.8)]" style="filter: drop-shadow(0 0 2px white);"></i>
+                        <h3 class="font-tech text-xs uppercase tracking-widest text-white">Quick Summon</h3>
+                    </div>
+                </div>
+                <input type="text" id="quick-task-input" 
+                       class="w-full bg-transparent text-sm font-inter text-white px-2 py-1 placeholder-gray-500 border border-white/10 rounded-md focus:border-emerald-400 transition" 
+                       placeholder="Task 1, Task 2..." 
+                       autocomplete="off">
+                
+                <!-- Quick Color Selectors -->
+                <div class="flex justify-between items-center px-1 pt-1">
+                    <div class="flex gap-3">
+                        <div class="quick-energy-btn bg-red-400" onclick="setQuickEnergy('fire')" title="Urgent"></div>
+                        <div class="quick-energy-btn bg-cyan-400 selected" onclick="setQuickEnergy('water')" title="Flow"></div>
+                        <div class="quick-energy-btn bg-emerald-400" onclick="setQuickEnergy('earth')" title="Core"></div>
+                        <div class="quick-energy-btn bg-purple-400" onclick="setQuickEnergy('spirit')" title="Spirit"></div>
+                    </div>
+                    <span class="text-[9px] text-gray-500 font-tech">ENTER ↵</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- WIDGET 5: SUMMON BUTTON -->
+        <div id="widget-summon" class="ui-widget">
+            <div class="drag-handle"><i data-lucide="grip-horizontal" class="w-3 h-3 text-white"></i></div>
+            <button id="summon-btn" onclick="openRitual()" class="group relative px-6 py-4 rounded-2xl bg-glass-panel border border-white/20 transition-all duration-300 flex items-center gap-4 hover:border-white/40 hover:bg-white/10 backdrop-blur-md shadow-lg">
+                <div class="absolute inset-0 bg-gradient-to-r from-emerald-500/30 to-orange-500/30 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <div class="bg-emerald-500/80 rounded-full p-2 shadow-[0_0_15px_rgba(52,211,153,0.6)] group-hover:scale-110 transition-transform">
+                    <i data-lucide="plus" class="w-5 h-5 text-white"></i>
+                </div>
+                <div class="text-left">
+                    <span class="block text-sm font-header font-bold tracking-wider text-white">SUMMON</span>
+                    <span class="block text-[9px] font-tech text-gray-300 tracking-widest uppercase">STAR</span>
+                </div>
+            </button>
+        </div>
+
+        <!-- HINT -->
+        <div class="absolute bottom-6 left-1/2 transform -translate-x-1/2 text-center opacity-80 pointer-events-none z-0" id="system-hint">
+            <p class="font-tech text-[10px] tracking-[0.3em] text-emerald-200 uppercase glow-text">
+                <i data-lucide="mouse-pointer-2" class="w-3 h-3 inline-block mr-2 relative -top-[1px]"></i>
+                Drag Cards to Reorder • Stars Stay Center
+            </p>
+        </div>
+
+    </div>
+
+    <!-- Modals (Overlay) -->
+    <div id="ascension-overlay" class="fixed inset-0 invisible-overlay opacity-0 transition-opacity duration-1000 z-50 flex flex-col justify-between items-center py-12">
+        <div class="absolute left-12 top-1/2 transform -translate-y-1/2 -translate-x-10 transition-transform duration-1000" id="ascension-left">
+            <div class="relative inline-block p-10"><div class="absolute inset-0 bg-white blur-[60px] opacity-30 rounded-full"></div><i data-lucide="triangle" class="w-32 h-32 text-orange-300 drop-shadow-[0_0_20px_rgba(255,255,255,0.7)] fill-white/10 relative z-10" id="ascension-icon"></i></div>
+        </div>
+        <div class="flex-1"></div>
+        <div class="flex flex-col items-center transform translate-y-10 transition-transform duration-1000 pb-12" id="ascension-bottom">
+            <button onclick="finalizeAscension()" class="interactive group relative px-12 py-6 bg-glass-panel overflow-hidden rounded-full border border-white/20 hover:border-white/50 transition-all duration-500 shadow-[0_0_30px_rgba(255,255,255,0.1)] hover:scale-105 mb-12 pointer-events-auto">
+                <div class="absolute inset-0 bg-white/10 group-hover:bg-white/20 transition-colors"></div><div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div><span class="font-tech text-xs tracking-[0.3em] text-white font-bold relative z-10">ARCHIVE TO GARDEN</span>
+            </button>
+            <h2 class="font-header text-5xl text-transparent bg-clip-text bg-gradient-to-r from-emerald-200 to-orange-400 tracking-[0.3em] drop-shadow-lg text-center px-4" id="ascension-title">HARMONY RESTORED</h2>
+            <div class="w-64 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent mt-4"></div>
+            <p class="font-header italic text-sm text-gray-200 mt-4 max-w-lg text-center min-h-[40px] flex items-center justify-center" id="ascension-quote">"The power of three is the universe’s original signature."</p>
+            <div id="quote-loader" class="hidden mt-2 flex items-center gap-2 text-xs font-tech text-emerald-300"><i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> Consulting the Oracle...</div>
+        </div>
+    </div>
+
+    <!-- Ritual & Library Modals -->
+    <div id="ritual-modal" class="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xl flex items-center justify-center invisible-overlay opacity-0 transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-md p-8 rounded-3xl transform translate-y-10 transition-transform duration-300 border border-white/20 shadow-[0_0_50px_rgba(52,211,153,0.3)]" id="ritual-content">
+            <div class="flex justify-between items-start mb-6">
+                <div><h2 class="font-header text-2xl text-white" id="ritual-title">Summon Star</h2><p class="text-xs font-tech text-emerald-200 uppercase tracking-widest">Define Celestial Body</p></div>
+                <button onclick="closeRitual()" class="text-gray-400 hover:text-white transition"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <div class="space-y-8">
+                <div class="group"><label class="flex items-center gap-2 text-[10px] text-gray-300 font-tech mb-2 uppercase tracking-wider group-focus-within:text-emerald-300 transition-colors"><i data-lucide="type" class="w-3 h-3"></i> Designation</label><div class="relative"><input type="text" id="task-name" class="w-full bg-transparent text-xl font-header text-white input-underline pb-2 placeholder-gray-500 focus:placeholder-gray-300 transition-all pr-10" placeholder="Enter Task Name..." autocomplete="off"><i data-lucide="sparkles" class="absolute right-2 top-1 w-4 h-4 text-emerald-400 animate-pulse hidden" id="ai-input-indicator"></i></div></div>
+                <div><label class="flex items-center gap-2 text-[10px] text-gray-300 font-tech mb-3 uppercase tracking-wider"><i data-lucide="zap" class="w-3 h-3"></i> Energy Frequency</label><div class="grid grid-cols-4 gap-3">
+                    <button onclick="selectEnergy('fire', '#ff6b6b')" class="energy-btn interactive p-3 rounded-xl border border-white/10 bg-white/5 hover:bg-red-500/20 text-red-400 flex flex-col items-center gap-2 transition-all hover:border-red-500/50" id="btn-fire"><i data-lucide="flame" class="w-5 h-5"></i><span class="text-[9px] font-tech uppercase">Urgent</span></button>
+                    <button onclick="selectEnergy('water', '#33eaff')" class="energy-btn interactive p-3 rounded-xl border border-white/10 bg-white/5 hover:bg-cyan-500/20 text-cyan-300 flex flex-col items-center gap-2 transition-all hover:border-cyan-500/50" id="btn-water"><i data-lucide="waves" class="w-5 h-5"></i><span class="text-[9px] font-tech uppercase">Flow</span></button>
+                    <button onclick="selectEnergy('earth', '#66ff99')" class="energy-btn interactive p-3 rounded-xl border border-white/10 bg-white/5 hover:bg-emerald-500/20 text-emerald-300 flex flex-col items-center gap-2 transition-all hover:border-emerald-500/50" id="btn-earth"><i data-lucide="mountain" class="w-5 h-5"></i><span class="text-[9px] font-tech uppercase">Core</span></button>
+                    <button onclick="selectEnergy('spirit', '#e3a6ff')" class="energy-btn interactive p-3 rounded-xl border border-white/10 bg-white/5 hover:bg-purple-500/20 text-purple-300 flex flex-col items-center gap-2 transition-all hover:border-purple-500/50" id="btn-spirit"><i data-lucide="sparkle" class="w-5 h-5"></i><span class="text-[9px] font-tech uppercase">Spirit</span></button>
+                </div></div>
+                <div class="flex gap-4">
+                    <button onclick="forgeConstellation()" class="flex-1 py-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-tech text-xs tracking-[0.2em] font-bold hover:bg-emerald-500/20 hover:border-emerald-500/60 interactive transition flex items-center justify-center gap-2 group relative overflow-hidden" id="forge-btn"><div class="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-400/10 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div><i data-lucide="stars" class="w-4 h-4"></i> <span id="forge-btn-text">✨ FORGE</span></button>
+                    <button onclick="commitTask()" class="flex-1 py-4 rounded-xl bg-white text-black font-tech text-xs tracking-[0.2em] font-bold hover:bg-emerald-100 hover:scale-[1.02] interactive transition shadow-[0_0_30px_rgba(255,255,255,0.3)] flex items-center justify-center gap-2" id="commit-btn"><i data-lucide="plus" class="w-4 h-4"></i> <span id="commit-btn-text">IGNITE</span></button>
+                </div>
+                <button id="delete-btn" onclick="deleteEditingStar()" class="w-full py-3 rounded-xl border border-red-500/30 text-red-400 font-tech text-xs tracking-[0.2em] font-bold hover:bg-red-500/10 interactive transition hidden"><i data-lucide="trash-2" class="w-4 h-4 inline-block mr-2 -mt-1"></i> DELETE SIGNAL</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="project-settings-modal" class="fixed inset-0 z-[65] bg-black/60 backdrop-blur-xl flex items-center justify-center invisible-overlay opacity-0 transition-opacity duration-300">
+        <div class="glass-panel w-full max-w-md p-8 rounded-3xl border border-white/20 shadow-2xl">
+            <div class="flex justify-between items-start mb-6">
+                <div><h2 class="font-header text-2xl text-white">Constellation Settings</h2><p class="text-xs font-tech text-gray-400 uppercase">Modify Orbit Parameters</p></div>
+                <button onclick="closeProjectSettings()" class="text-gray-400 hover:text-white transition"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <div class="space-y-6">
+                <div><label class="block text-xs font-tech text-gray-400 mb-2 uppercase">Designation</label><input type="text" id="project-name-input" class="w-full bg-transparent text-lg font-header text-white input-underline pb-2" placeholder="Project Name"></div>
+                <div><label class="block text-xs font-tech text-gray-400 mb-3 uppercase">Spectrum</label><div class="flex gap-4"><div class="color-option bg-emerald-400" onclick="setProjectColor('emerald')"></div><div class="color-option bg-amber-400" onclick="setProjectColor('amber')"></div><div class="color-option bg-rose-400" onclick="setProjectColor('rose')"></div><div class="color-option bg-indigo-400" onclick="setProjectColor('indigo')"></div><div class="color-option bg-cyan-400" onclick="setProjectColor('cyan')"></div></div></div>
+                <div><label class="block text-xs font-tech text-gray-400 mb-3 uppercase">Sigil</label><div class="grid grid-cols-5 gap-2"><button onclick="setProjectIcon('orbit')" class="p-2 rounded hover:bg-white/10 flex justify-center text-gray-400 hover:text-white"><i data-lucide="orbit" class="w-5 h-5"></i></button><button onclick="setProjectIcon('star')" class="p-2 rounded hover:bg-white/10 flex justify-center text-gray-400 hover:text-white"><i data-lucide="star" class="w-5 h-5"></i></button><button onclick="setProjectIcon('sun')" class="p-2 rounded hover:bg-white/10 flex justify-center text-gray-400 hover:text-white"><i data-lucide="sun" class="w-5 h-5"></i></button><button onclick="setProjectIcon('moon')" class="p-2 rounded hover:bg-white/10 flex justify-center text-gray-400 hover:text-white"><i data-lucide="moon" class="w-5 h-5"></i></button><button onclick="setProjectIcon('zap')" class="p-2 rounded hover:bg-white/10 flex justify-center text-gray-400 hover:text-white"><i data-lucide="zap" class="w-5 h-5"></i></button></div></div>
+                <button onclick="saveProjectSettings()" class="w-full py-3 rounded-xl bg-white text-black font-tech text-xs tracking-[0.2em] font-bold hover:bg-gray-200 transition mt-4">SAVE CONFIGURATION</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="library-modal" class="fixed inset-0 z-[70] invisible-overlay opacity-0 transition-opacity duration-500 flex flex-col pointer-events-none">
+         <div class="absolute inset-0 bg-gradient-to-b from-[#021a12] via-[#052e22] to-[#12061f] pointer-events-none"></div><div id="fireflies" class="absolute inset-0 pointer-events-none overflow-hidden"></div><div class="relative z-10 p-8 flex justify-between items-center border-b border-white/10 backdrop-blur-sm"><div><h2 class="font-header text-4xl text-transparent bg-clip-text bg-gradient-to-r from-emerald-200 to-orange-300 tracking-widest drop-shadow-md">STARR GARDEN</h2><p class="text-xs font-tech text-gray-400 mt-2 tracking-[0.3em]">THE ARCHIVE OF COMPLETED CYCLES</p></div><button onclick="toggleLibrary()" class="interactive p-3 rounded-full hover:bg-white/10 transition border border-white/5 hover:border-white/30 group"><i data-lucide="x" class="w-6 h-6 text-gray-400 group-hover:text-white"></i></button></div><div class="relative z-10 flex-1 overflow-y-auto p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="library-grid"></div>
+    </div>
+
+    <div id="toast" class="fixed top-24 left-1/2 transform -translate-x-1/2 glass-panel px-6 py-3 rounded-full opacity-0 pointer-events-none transition duration-500 z-[80] flex items-center gap-3">
+        <div class="w-2 h-2 bg-emerald-400 rounded-full shadow-[0_0_10px_#34d399]"></div>
+        <span class="text-xs font-tech tracking-widest text-white" id="toast-msg">SYSTEM UPDATED</span>
+    </div>
+
+<script>
+    lucide.createIcons();
+    const apiKey = ""; 
+    const QUOTES = { triangle: { icon: 'triangle', text: "The power of three is the universe’s original signature." }, square: { icon: 'square', text: "Foundation first. Freedom only comes when structure can hold it." }, pentagon: { icon: 'hexagon', text: "Nature loves efficiency. You have found the perfect balance of energy." }, complex: { icon: 'star', text: "You rise by returning to yourself, over and over." } };
+    const CONFIG = { starBaseSize: 8, starGlow: 25, connectionWidth: 1.5, physics: { friction: 0.94, spring: 0.05, wander: 0.08, repulsionDistance: 160, connectionDistance: 500 }, colors: { fire: '#ff6b6b', water: '#33eaff', earth: '#66ff99', spirit: '#e3a6ff', default: '#cbd5e1' }, safeZonePadding: { top: 150, bottom: 150, left: 100, right: 220 } };
+
+    // --- VARIABLES INITIALIZATION ---
+    let projects = [ { id: 1, name: "Genesis Protocol", stars: [], icon: 'orbit', color: 'emerald' } ];
+    let currentProjectId = 1;
+    let archive = []; 
+    // GLOBAL MOUSE STATE
+    const mouse = { x: 0, y: 0 };
+    let particles = [];
+    let selectedEnergy = 'water'; 
+    let selectedColor = CONFIG.colors.water;
+    let isAscended = false;
+    let draggedStar = null;
+    let editingStarId = null; 
+    let zoomLevel = 1.0; 
+    let activeDragWidget = null;
+    let dragStartOffset = { x: 0, y: 0 };
+    let initialSlot = null;
+    let currentPlaceholderSlot = null;
+
+    const canvas = document.getElementById('cosmos');
+    const ctx = canvas.getContext('2d');
+    let width, height, centerX, centerY;
+    let safeZone = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+
+    // --- CLASS DEFINITIONS ---
+    class Particle {
+        constructor(x, y, color = null) {
+            this.x = x || Math.random() * width;
+            this.y = y || Math.random() * height;
+            this.size = Math.random() * 2 + 0.5;
+            this.speedX = (Math.random() - 0.5) * (color ? 4 : 0.3); 
+            this.speedY = color ? (Math.random() - 0.5) * 4 : (Math.random() * -0.4 - 0.1);
+            this.opacity = color ? 1 : Math.random() * 0.6 + 0.2;
+            this.color = color || ['#ffffff', '#a0c4ff', '#ffd166', '#ff99c8'][Math.floor(Math.random() * 4)];
+            this.life = 1.0;
+            this.decay = color ? 0.02 : 0;
+        }
+        update() {
+            this.x += this.speedX;
+            this.y += this.speedY;
+            if (this.decay > 0) {
+                this.life -= this.decay;
+                this.opacity = this.life;
+            } else {
+                if (this.x < 0) this.x = width;
+                if (this.x > width) this.x = 0;
+                if (this.y < -10) this.y = height + 10; 
+            }
+        }
+        draw() {
+            if (this.life <= 0) return;
+            ctx.fillStyle = this.color;
+            ctx.globalAlpha = this.opacity;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.shadowBlur = this.size * 2;
+            ctx.shadowColor = this.color;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    class Star {
+        constructor(name, type, color, magnitude, x = null, y = null) {
+            this.id = Date.now() + Math.random();
+            this.name = name;
+            this.type = type;
+            this.color = color;
+            this.magnitude = magnitude;
+            this.isComplete = false;
+            this.x = x !== null ? x : centerX + (Math.random() - 0.5) * 200;
+            this.y = y !== null ? y : centerY + (Math.random() - 0.5) * 200;
+            this.targetX = null;
+            this.targetY = null;
+            this.vx = (Math.random() - 0.5) * 2;
+            this.vy = (Math.random() - 0.5) * 2;
+            this.baseRadius = CONFIG.starBaseSize * (1 + (this.magnitude * 0.3));
+            this.currentRadius = this.baseRadius;
+            this.pulse = Math.random() * Math.PI;
+            this.pulseSpeed = 0.02 + Math.random() * 0.03;
+            this.rotation = Math.random() * Math.PI * 2;
+        }
+        update(starsRef) { 
+            if (this === draggedStar) {
+                const worldMouseX = centerX + (mouse.x - centerX) / zoomLevel;
+                const worldMouseY = centerY + (mouse.y - centerY) / zoomLevel;
+                const dx = worldMouseX - this.x;
+                const dy = worldMouseY - this.y;
+                this.x += dx * 0.5; this.y += dy * 0.5;
+                this.x = Math.max(safeZone.minX, Math.min(safeZone.maxX, this.x));
+                this.y = Math.max(safeZone.minY, Math.min(safeZone.maxY, this.y));
+                this.vx = dx * 0.2; this.vy = dy * 0.2;
+                this.pulse += 0.2; 
+                const targetSize = this.baseRadius * 2.5;
+                this.currentRadius += (targetSize - this.currentRadius) * 0.2;
+                if(Math.random() > 0.5) { 
+                    const screenX = centerX + (this.x - centerX) * zoomLevel;
+                    const screenY = centerY + (this.y - centerY) * zoomLevel;
+                    particles.push(new Particle(screenX, screenY, this.color)); 
+                }
+                return;
+            }
+            if (isAscended && this.targetX !== null) {
+                this.x += (this.targetX - this.x) * 0.05;
+                this.y += (this.targetY - this.y) * 0.05;
+                this.pulse += this.pulseSpeed;
+                const targetSize = this.baseRadius * 0.5;
+                this.currentRadius += (targetSize - this.currentRadius) * 0.1;
+                this.rotation += 0.005;
+                return;
+            }
+            starsRef.forEach(other => {
+                if (other === this) return;
+                let dx = other.x - this.x;
+                let dy = other.y - this.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                if (distance < 0.1) distance = 0.1;
+                if (distance < CONFIG.physics.connectionDistance) {
+                    const idealDist = 180; 
+                    if (distance > idealDist) {
+                        const force = (distance - idealDist) * 0.0002;
+                        this.vx += dx * force;
+                        this.vy += dy * force;
+                    }
+                }
+                if (distance < CONFIG.physics.repulsionDistance) { 
+                    const force = (CONFIG.physics.repulsionDistance - distance) / distance;
+                    this.vx -= (dx * force * 0.02);
+                    this.vy -= (dy * force * 0.02);
+                }
+            });
+            const buffer = 20;
+            if (this.x < safeZone.minX + buffer) this.vx += 0.05;
+            if (this.x > safeZone.maxX - buffer) this.vx -= 0.05;
+            if (this.y < safeZone.minY + buffer) this.vy += 0.05;
+            if (this.y > safeZone.maxY - buffer) this.vy -= 0.05;
+            const dx = centerX - this.x;
+            const dy = centerY - this.y;
+            this.vx += dx * 0.00005; this.vy += dy * 0.00005;
+            this.vx += (Math.random() - 0.5) * CONFIG.physics.wander;
+            this.vy += (Math.random() - 0.5) * CONFIG.physics.wander;
+            this.vx *= CONFIG.physics.friction;
+            this.vy *= CONFIG.physics.friction;
+            this.x += this.vx;
+            this.y += this.vy;
+            this.pulse += this.pulseSpeed;
+            if (this.isComplete) this.rotation += 0.01;
+            const targetSize = this.isComplete ? this.baseRadius * 2 : this.baseRadius;
+            this.currentRadius += (targetSize - this.currentRadius) * 0.1;
+        }
+        draw() {
+            const screenX = centerX + (this.x - centerX) * zoomLevel;
+            const screenY = centerY + (this.y - centerY) * zoomLevel;
+            const pulseScale = 1 + Math.sin(this.pulse) * 0.15;
+            const finalRadius = this.currentRadius * pulseScale; 
+            ctx.save();
+            ctx.translate(screenX, screenY);
+            ctx.rotate(this.rotation);
+            if (this.isComplete) {
+                ctx.shadowBlur = CONFIG.starGlow * 1.5; ctx.shadowColor = this.color; ctx.fillStyle = this.color;
+                this.drawCompassStar(ctx, 0, 0, 4, finalRadius * 2, finalRadius * 0.5); ctx.fill();
+                ctx.shadowBlur = 10; ctx.fillStyle = '#ffffff';
+                this.drawCompassStar(ctx, 0, 0, 4, finalRadius * 0.8, finalRadius * 0.3); ctx.fill();
+                ctx.rotate(Math.PI / 4); ctx.fillStyle = this.color; ctx.globalAlpha = 0.8;
+                this.drawCompassStar(ctx, 0, 0, 4, finalRadius * 1.2, finalRadius * 0.4); ctx.fill();
+            } else {
+                ctx.shadowBlur = CONFIG.starGlow * 0.5; ctx.shadowColor = this.color; ctx.strokeStyle = this.color; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff';
+                this.drawCompassStar(ctx, 0, 0, 4, finalRadius, finalRadius * 0.3); ctx.fill(); ctx.stroke();
+                ctx.rotate(Math.PI / 4); ctx.globalAlpha = 0.5; ctx.beginPath();
+                this.drawCompassStar(ctx, 0, 0, 4, finalRadius * 0.6, finalRadius * 0.2); ctx.stroke();
+            }
+            ctx.restore(); 
+            if (!isAscended) {
+                const isHover = dist(mouse.x, mouse.y, screenX, screenY) < 50;
+                ctx.globalAlpha = isHover ? 1 : 0.7; 
+                if (isHover && !draggedStar) {
+                    ctx.font = "12px Orbitron";
+                    const textWidth = ctx.measureText(this.name).width;
+                    ctx.fillStyle = "rgba(10, 10, 20, 0.8)";
+                    ctx.beginPath();
+                    ctx.roundRect(screenX - textWidth/2 - 8, screenY - finalRadius - 30, textWidth + 16, 24, 4);
+                    ctx.fill();
+                    ctx.strokeStyle = "rgba(52, 211, 153, 0.3)";
+                    ctx.stroke();
+                    this.drawButton(ctx, screenX, screenY + 35, '✎', '#34d399');
+                }
+                ctx.shadowBlur = isHover ? 5 : 0; ctx.shadowColor = "#fff"; ctx.fillStyle = "#ffffff";
+                ctx.font = isHover ? "bold 12px Orbitron" : "10px Orbitron";
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                const textY = isHover ? screenY - finalRadius - 18 : screenY - finalRadius - 15;
+                ctx.fillText(this.name, screenX, textY);
+                ctx.globalAlpha = 1;
+            }
+        }
+        drawCompassStar(ctx, cx, cy, spikes, outerRadius, innerRadius) {
+            let rot = Math.PI / 2 * 3; let x = cx, y = cy; let step = Math.PI / spikes;
+            ctx.beginPath(); ctx.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) {
+                x = cx + Math.cos(rot) * outerRadius; y = cy + Math.sin(rot) * outerRadius; ctx.lineTo(x, y); rot += step;
+                x = cx + Math.cos(rot) * innerRadius; y = cy + Math.sin(rot) * innerRadius; ctx.lineTo(x, y); rot += step;
+            }
+            ctx.lineTo(cx, cy - outerRadius); ctx.closePath();
+        }
+        drawButton(ctx, x, y, text, color) {
+            const isHover = dist(mouse.x, mouse.y, x, y) < 12;
+            ctx.fillStyle = isHover ? color : 'rgba(30, 30, 40, 0.8)'; ctx.strokeStyle = color; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.font = "12px Inter"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, x, y + 1); 
+        }
+    }
+
+    // --- UTILITY FUNCTIONS ---
+    function dist(x1, y1, x2, y2) { return Math.sqrt((x2 - x1)**2 + (y2 - y1)**2); }
+    function getStars() { return projects.find(p => p.id === currentProjectId).stars; }
+    function setStars(newStars) { const p = projects.find(p => p.id === currentProjectId); p.stars = newStars; }
+    function updateMouse(e) {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+    }
+
+    // --- RE-ADDED MISSING UTILITY FUNCTIONS ---
+    function openRitual() {
+        const modal = document.getElementById('ritual-modal');
+        const content = document.getElementById('ritual-content');
+        const forgeBtn = document.getElementById('forge-btn');
+        const forgeBtnText = document.getElementById('forge-btn-text');
+        const deleteBtn = document.getElementById('delete-btn');
+        if (!editingStarId) {
+            document.getElementById('ritual-title').innerText = "Summon Star";
+            document.getElementById('commit-btn-text').innerText = "IGNITE STAR";
+            document.getElementById('task-name').value = '';
+            forgeBtn.style.display = 'flex'; 
+            forgeBtnText.innerText = "✨ FORGE";
+            deleteBtn.classList.add('hidden');
+        } else {
+            forgeBtn.style.display = 'flex';
+        }
+        modal.classList.remove('invisible-overlay');
+        modal.classList.add('visible-overlay');
+        modal.style.opacity = '1';
+        content.classList.remove('translate-y-10');
+        content.classList.add('translate-y-0');
+        document.getElementById('task-name').focus();
+    }
+    
+    function closeRitual() {
+        const modal = document.getElementById('ritual-modal');
+        const content = document.getElementById('ritual-content');
+        modal.style.opacity = '0';
+        modal.classList.remove('visible-overlay');
+        modal.classList.add('invisible-overlay');
+        content.classList.add('translate-y-10');
+        content.classList.remove('translate-y-0');
+        editingStarId = null;
+    }
+    
+    function selectEnergy(type) {
+        selectedEnergy = type;
+        selectedColor = CONFIG.colors[type];
+        document.querySelectorAll('.energy-btn').forEach(btn => btn.classList.remove('active'));
+        const btns = {'fire': 'btn-fire', 'water': 'btn-water', 'earth': 'btn-earth', 'spirit': 'btn-spirit'};
+        Object.values(btns).forEach(id => document.getElementById(id).classList.remove('active'));
+        document.getElementById(btns[type]).classList.add('active');
+    }
+
+    function commitTask() {
+        const name = document.getElementById('task-name').value;
+        if (!name) return;
+        if (editingStarId) {
+            let activeStars = getStars();
+            const star = activeStars.find(s => s.id === editingStarId);
+            if (star) {
+                star.name = name;
+                star.type = selectedEnergy;
+                star.color = selectedColor;
+                showToast("STAR RECONFIGURED");
+            }
+        } else {
+            addStar(name, selectedEnergy, selectedColor, 2);
+            showToast("CELESTIAL BODY ADDED");
+        }
+        closeRitual();
+    }
+
+    function addStar(name, type, color, mag, x = null, y = null) {
+        let activeStars = getStars();
+        if (activeStars.length === 1 && (activeStars[0].name === "~New Star~" || activeStars[0].name === "~Edit StarTask~")) {
+            activeStars.pop();
+        }
+        activeStars.push(new Star(name, type, color, mag, x, y));
+        updateProgress();
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-msg').innerText = msg;
+        toast.style.opacity = '1';
+        toast.classList.remove('translate-y-4');
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.classList.add('translate-y-4');
+        }, 3000);
+    }
+
+    // --- OTHER UI & DRAG LOGIC ---
+    let layout = {
+        'widget-project': { slot: 0 }, 
+        'widget-garden': { slot: 2 },  
+        'widget-resonance': { slot: 3 }, 
+        'widget-quick': { slot: 5 },    
+        'widget-summon': { slot: 8 }    
+    };
+    const slots = [
+        { id: 0, x: 5, y: 5, anchor: 'top-left' }, { id: 1, x: 50, y: 5, anchor: 'top-center' }, { id: 2, x: 95, y: 5, anchor: 'top-right' },
+        { id: 3, x: 5, y: 50, anchor: 'mid-left' }, { id: 4, x: 50, y: 50, anchor: 'center', restricted: true }, { id: 5, x: 95, y: 50, anchor: 'mid-right' },
+        { id: 6, x: 5, y: 95, anchor: 'bottom-left' }, { id: 7, x: 50, y: 95, anchor: 'bottom-center' }, { id: 8, x: 95, y: 95, anchor: 'bottom-right' }
+    ];
+
+    function initLayout() {
+        Object.keys(layout).forEach(id => {
+            const widget = document.getElementById(id);
+            const slotId = layout[id].slot;
+            const slot = slots[slotId];
+            snapWidgetToSlot(widget, slot);
+            checkOrientation(id, slotId);
+            const handle = widget.querySelector('.drag-handle');
+            if (handle) {
+                handle.addEventListener('mousedown', (e) => startDrag(e, widget, id));
+            }
+        });
+    }
+
+    function snapWidgetToSlot(widget, slot) {
+        widget.style.top = ''; widget.style.bottom = ''; widget.style.left = ''; widget.style.right = ''; widget.style.transform = '';
+        const col = slot.id % 3; const row = Math.floor(slot.id / 3);
+        if (col === 0) { widget.style.left = '40px'; } 
+        else if (col === 1) { widget.style.left = '50%'; widget.style.transform = 'translateX(-50%)'; }
+        else if (col === 2) { widget.style.right = '40px'; }
+        if (row === 0) { widget.style.top = '80px'; }
+        else if (row === 1) { widget.style.top = '50%'; if (col === 1) widget.style.transform = 'translate(-50%, -50%)'; else widget.style.transform = 'translateY(-50%)'; } 
+        else if (row === 2) { widget.style.bottom = '80px'; }
+    }
+    
+    function checkOrientation(widgetId, slotId) {
+        if (widgetId !== 'widget-resonance') return;
+        const content = document.getElementById('resonance-content');
+        const title = document.getElementById('res-title');
+        const barContainer = document.getElementById('res-bar-container');
+        const bar = document.getElementById('resonance-bar');
+        const info = document.getElementById('res-info');
+        const isHorizontal = (slotId === 1 || slotId === 7);
+        if (isHorizontal) {
+            content.className = "glass-panel px-4 py-2 rounded-full flex flex-row items-center gap-4 w-[320px] h-auto";
+            title.className = "text-[9px] font-tech text-gray-300 uppercase tracking-widest"; 
+            barContainer.className = "flex-1 h-3 bg-gray-800/30 rounded-full overflow-hidden relative border border-white/10";
+            bar.className = "absolute left-0 top-0 h-full bg-gradient-to-r from-teal-400 via-emerald-500 to-orange-500 w-0 transition-all duration-700 ease-out shadow-[0_0_15px_rgba(255,255,255,0.5)]";
+            info.className = "flex items-center gap-2";
+            const pct = document.getElementById('progress-text').innerText;
+            bar.style.width = pct;
+            bar.style.height = '100%';
+        } else {
+            content.className = "glass-panel p-2 rounded-full flex flex-col items-center gap-4 h-[300px] w-auto";
+            title.className = "text-[9px] font-tech text-gray-300 uppercase tracking-widest vertical-text";
+            barContainer.className = "flex-1 w-3 bg-gray-800/30 rounded-full overflow-hidden relative border border-white/10";
+            bar.className = "absolute bottom-0 left-0 w-full bg-gradient-to-t from-teal-400 via-emerald-500 to-orange-500 h-0 transition-all duration-700 ease-out shadow-[0_0_15px_rgba(255,255,255,0.5)]";
+            info.className = "flex flex-col items-center gap-1";
+            const pct = document.getElementById('progress-text').innerText;
+            bar.style.height = pct;
+            bar.style.width = '100%';
+        }
+    }
+
+    function startDrag(e, widget, id) {
+        e.preventDefault(); e.stopPropagation();
+        activeDragWidget = widget;
+        initialSlot = layout[id].slot;
+        currentPlaceholderSlot = initialSlot;
+        widget.classList.add('dragging');
+        widget.style.width = widget.offsetWidth + 'px';
+        widget.style.height = widget.offsetHeight + 'px';
+        const rect = widget.getBoundingClientRect();
+        dragStartOffset.x = e.clientX - rect.left;
+        dragStartOffset.y = e.clientY - rect.top;
+        widget.style.left = rect.left + 'px';
+        widget.style.top = rect.top + 'px';
+        widget.style.right = 'auto'; widget.style.bottom = 'auto';
+        widget.style.transform = 'none';
+        document.addEventListener('mousemove', onDrag);
+        document.addEventListener('mouseup', endDrag);
+    }
+    function onDrag(e) {
+        if (!activeDragWidget) return;
+        const x = e.clientX - dragStartOffset.x;
+        const y = e.clientY - dragStartOffset.y;
+        activeDragWidget.style.left = x + 'px';
+        activeDragWidget.style.top = y + 'px';
+        const rect = activeDragWidget.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const winW = window.innerWidth;
+        const winH = window.innerHeight;
+        let hoverSlot = currentPlaceholderSlot;
+        let minDist = Infinity;
+        slots.forEach(slot => {
+            if (slot.restricted) return; 
+            let slotX, slotY;
+            const col = slot.id % 3; const row = Math.floor(slot.id / 3);
+            if (col === 0) slotX = 100; if (col === 1) slotX = winW / 2; if (col === 2) slotX = winW - 100;
+            if (row === 0) slotY = 100; if (row === 1) slotY = winH / 2; if (row === 2) slotY = winH - 100;
+            const d = Math.sqrt(Math.pow(centerX - slotX, 2) + Math.pow(centerY - slotY, 2));
+            if (d < minDist) { minDist = d; hoverSlot = slot.id; }
+        });
+        if (hoverSlot !== currentPlaceholderSlot) {
+            const occupantId = Object.keys(layout).find(k => layout[k].slot === hoverSlot && k !== activeDragWidget.id);
+            if (occupantId) {
+                const occupant = document.getElementById(occupantId);
+                layout[occupantId].slot = currentPlaceholderSlot;
+                snapWidgetToSlot(occupant, slots[currentPlaceholderSlot]);
+                checkOrientation(occupantId, currentPlaceholderSlot);
+            }
+            currentPlaceholderSlot = hoverSlot;
+            layout[activeDragWidget.id].slot = hoverSlot;
+        }
+    }
+    function endDrag(e) {
+        if (!activeDragWidget) return;
+        document.removeEventListener('mousemove', onDrag);
+        document.removeEventListener('mouseup', endDrag);
+        const widgetId = activeDragWidget.id;
+        activeDragWidget.classList.remove('dragging');
+        activeDragWidget.style.width = ''; activeDragWidget.style.height = ''; 
+        snapWidgetToSlot(activeDragWidget, slots[currentPlaceholderSlot]);
+        checkOrientation(widgetId, currentPlaceholderSlot);
+        activeDragWidget = null;
+    }
+
+    // --- EVENT LISTENERS ---
+    window.addEventListener('wheel', (e) => {
+        if(isAscended || document.querySelector('.visible-overlay')) return;
+        const delta = e.deltaY > 0 ? 0.95 : 1.05;
+        zoomLevel *= delta;
+        zoomLevel = Math.max(0.5, Math.min(zoomLevel, 2.5));
+    });
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        centerX = width / 2;
+        centerY = height / 2;
+        safeZone = { minX: 100, maxX: width - 100, minY: 100, maxY: height - 100 };
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    
+    function setQuickEnergy(type) {
+        selectedEnergy = type;
+        selectedColor = CONFIG.colors[type];
+        document.querySelectorAll('.quick-energy-btn').forEach(b => b.classList.remove('selected'));
+        const activeBtn = document.querySelector(`.quick-energy-btn[onclick="setQuickEnergy('${type}')"]`);
+        if(activeBtn) activeBtn.classList.add('selected');
+    }
+
+    function checkStarCollision(x, y) {
+        let activeStars = getStars();
+        for (let i = activeStars.length - 1; i >= 0; i--) {
+            const s = activeStars[i];
+            const screenX = centerX + (s.x - centerX) * zoomLevel;
+            const screenY = centerY + (s.y - centerY) * zoomLevel;
+            if (dist(x, y, screenX, screenY) < 50) return s;
+        }
+        return null;
+    }
+
+    window.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.ui-widget') || e.target.closest('#ritual-modal') || e.target.closest('#library-modal') || e.target.closest('#project-settings-modal')) return;
+        if (isAscended) return;
+        updateMouse(e);
+        let star = checkStarCollision(mouse.x, mouse.y);
+        if (star) {
+            const screenX = centerX + (star.x - centerX) * zoomLevel;
+            const screenY = centerY + (star.y - centerY) * zoomLevel;
+            if (dist(mouse.x, mouse.y, screenX, screenY + 35) < 12) {
+                editStar(star);
+                return;
+            }
+            draggedStar = star;
+        }
+    });
+
+    window.addEventListener('mousemove', (e) => { updateMouse(e); });
+    window.addEventListener('mouseup', (e) => { draggedStar = null; });
+    
+    let mouseDownPos = {x:0, y:0};
+    canvas.addEventListener('mousedown', (e) => { 
+        if (e.target !== canvas) return;
+        mouseDownPos = {x: e.clientX, y: e.clientY}; 
+    });
+
+    canvas.addEventListener('click', (e) => {
+        if (e.target !== canvas) return;
+        if (document.getElementById('ritual-modal').classList.contains('visible-overlay') || isAscended) return;
+        if (dist(e.clientX, e.clientY, mouseDownPos.x, mouseDownPos.y) > 15) return;
+        const star = checkStarCollision(e.clientX, e.clientY);
+        if (star) {
+            const screenX = centerX + (star.x - centerX) * zoomLevel;
+            const screenY = centerY + (star.y - centerY) * zoomLevel;
+            if (dist(e.clientX, e.clientY, screenX, screenY + 35) < 12) return;
+            toggleStarCompletion(star);
+        }
+    });
+    
+    function toggleStarCompletion(star) {
+        if (star.name === "~Edit StarTask~") return;
+        star.isComplete = !star.isComplete;
+        const screenX = centerX + (star.x - centerX) * zoomLevel;
+        const screenY = centerY + (star.y - centerY) * zoomLevel;
+        createBurst(screenX, screenY, star.color); 
+        updateProgress();
+    }
+
+    function deleteEditingStar() {
+        if (editingStarId) {
+            let activeStars = getStars();
+            const index = activeStars.findIndex(s => s.id === editingStarId);
+            if (index !== -1) {
+                const s = activeStars[index];
+                const screenX = centerX + (s.x - centerX) * zoomLevel;
+                const screenY = centerY + (s.y - centerY) * zoomLevel;
+                createBurst(screenX, screenY, '#ef4444');
+                activeStars.splice(index, 1);
+                updateProgress();
+                showToast("Star Vanished");
+            }
+            closeRitual();
+        }
+    }
+
+    function editStar(star) {
+        openRitual();
+        document.getElementById('ritual-title').innerText = "Edit Star";
+        document.getElementById('commit-btn-text').innerText = "UPDATE STAR";
+        document.getElementById('task-name').value = star.name;
+        document.getElementById('forge-btn').style.display = 'flex';
+        document.getElementById('forge-btn-text').innerText = "⚡ BREAK DOWN";
+        document.getElementById('delete-btn').classList.remove('hidden');
+        Object.entries(CONFIG.colors).forEach(([key, val]) => { if (val === star.color) selectEnergy(key, val); });
+        editingStarId = star.id;
+    }
+
+    // ... [Rest of drawing and update functions same as before] ...
+    function drawConnections() {
+        ctx.lineCap = 'round';
+        ctx.globalCompositeOperation = 'screen';
+        let activeStars = getStars();
+        for (let i = 0; i < activeStars.length; i++) {
+            for (let j = i + 1; j < activeStars.length; j++) {
+                const s1 = activeStars[i];
+                const s2 = activeStars[j];
+                const x1 = centerX + (s1.x - centerX) * zoomLevel;
+                const y1 = centerY + (s1.y - centerY) * zoomLevel;
+                const x2 = centerX + (s2.x - centerX) * zoomLevel;
+                const y2 = centerY + (s2.y - centerY) * zoomLevel;
+                
+                const d = dist(s1.x, s1.y, s2.x, s2.y);
+                if (d < CONFIG.physics.connectionDistance) {
+                    const bothComplete = s1.isComplete && s2.isComplete;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    if (bothComplete) {
+                        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+                        grad.addColorStop(0, s1.color);
+                        grad.addColorStop(1, s2.color);
+                        ctx.strokeStyle = grad;
+                        ctx.lineWidth = CONFIG.connectionWidth + (Math.random() * 0.5);
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = s1.color;
+                        ctx.globalAlpha = 0.8;
+                    } else {
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 0.5;
+                        ctx.shadowBlur = 0;
+                        ctx.globalAlpha = 0.1;
+                    }
+                    ctx.stroke();
+                }
+            }
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+    }
+
+    function updateProgress() {
+        let activeStars = getStars();
+        const completed = activeStars.filter(s => s.isComplete).length;
+        const total = activeStars.length;
+        const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        document.getElementById('progress-text').innerText = `${percent}%`;
+        const resBar = document.getElementById('resonance-bar');
+        const resTrack = document.getElementById('res-bar-container'); // Corrected ID usage for container
+        
+        // Update bar width/height based on orientation
+        const isHorizontal = resTrack.parentElement.className.includes('flex-row');
+        if (isHorizontal) {
+            resBar.style.width = `${percent}%`;
+            resBar.style.height = '100%';
+        } else {
+            resBar.style.height = `${percent}%`;
+            resBar.style.width = '100%';
+        }
+
+        if (percent === 100) { resTrack.classList.add('resonance-full'); } else { resTrack.classList.remove('resonance-full'); }
+
+        const hintEl = document.getElementById('system-hint');
+        if (completed === total && total > 0) {
+            hintEl.innerHTML = `<span class="text-emerald-300">CONSTELLATION HARMONIZED • INITIATING ASCENSION</span>`;
+        } else if (completed > 0) {
+            hintEl.innerHTML = `<span class="text-orange-300">RESONANCE RISING • CONTINUE SEQUENCE</span>`;
+        } else {
+            hintEl.innerHTML = `<p class="font-tech text-[10px] tracking-[0.3em] text-emerald-200 uppercase glow-text"><i data-lucide="mouse-pointer-2" class="w-3 h-3 inline-block mr-2 relative -top-[1px]"></i>Drag to Arrange • Click to Ignite • Scroll to Zoom</p>`;
+        }
+
+        if (total === 1 && activeStars[0].name === "~Edit StarTask~") return;
+
+        if (total > 0 && completed === total && !isAscended) {
+            setTimeout(() => {
+                const currentStars = getStars();
+                const currentCompleted = currentStars.filter(s => s.isComplete).length;
+                if (currentCompleted === currentStars.length && currentStars.length > 0) {
+                    triggerAscension();
+                }
+            }, 500);
+        }
+    }
+
+    async function callGemini(promptText) {
+        if (!apiKey) return null;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const payload = { contents: [{ parts: [{ text: promptText }] }] };
+        try {
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const data = await response.json();
+            return data.candidates?.[0]?.content?.parts?.[0]?.text;
+        } catch (e) { console.error(e); return null; }
+    }
+
+    async function forgeConstellation() {
+        const input = document.getElementById('task-name');
+        const goal = input.value.trim();
+        const btn = document.getElementById('forge-btn');
+        const btnText = document.getElementById('forge-btn-text');
+        
+        if (!goal) { showToast("INPUT REQUIRED FOR FORGING"); input.focus(); return; }
+
+        const originalText = btnText.innerText;
+        btnText.innerText = `FORGING...`;
+        btn.disabled = true;
+        
+        const prompt = `You are a task management assistant. Break down the goal "${goal}" into 3-5 distinct, concise, actionable sub-tasks. Return ONLY a raw JSON array of strings, e.g., ["Research market", "Draft outline"]. No markdown, no code blocks.`;
+        const result = await callGemini(prompt);
+        
+        if (result) {
+            try {
+                const cleanResult = result.replace(/```json/g, '').replace(/```/g, '').trim();
+                const subtasks = JSON.parse(cleanResult);
+                if (Array.isArray(subtasks)) {
+                    let activeStars = getStars();
+                    if (editingStarId) {
+                        const idx = activeStars.findIndex(s => s.id === editingStarId);
+                        if (idx !== -1) {
+                            createBurst(activeStars[idx].x, activeStars[idx].y, activeStars[idx].color);
+                            activeStars.splice(idx, 1);
+                            editingStarId = null;
+                        }
+                    } else if (activeStars.length === 1 && activeStars[0].name === "~Edit StarTask~") {
+                        setStars([]); 
+                    }
+                    subtasks.forEach(task => { addStar(task, selectedEnergy, selectedColor, 2); });
+                    showToast(`${subtasks.length} STARS FORGED FROM THE VOID`);
+                    closeRitual();
+                }
+            } catch (e) { showToast("COSMIC INTERFERENCE - TRY AGAIN"); }
+        } else { showToast("SIGNAL LOST - CHECK CONNECTION"); }
+        btnText.innerText = originalText;
+        btn.disabled = false;
+    }
+
+    async function triggerAscension() {
+        isAscended = true;
+        let activeStars = getStars();
+        let shape = 'complex';
+        if (activeStars.length === 3) shape = 'triangle';
+        else if (activeStars.length === 4) shape = 'square';
+        else if (activeStars.length < 6) shape = 'pentagon';
+
+        const data = QUOTES[shape];
+        const radius = 50;
+        
+        // Reset Zoom to default for Ascension alignment
+        const targetZoom = 1.0;
+        
+        activeStars.forEach((star, index) => {
+            const angle = (index / activeStars.length) * Math.PI * 2;
+            star.targetX = centerX + Math.cos(angle) * radius;
+            star.targetY = centerY + Math.sin(angle) * radius;
+        });
+
+        const overlay = document.getElementById('ascension-overlay');
+        overlay.classList.remove('invisible-overlay');
+        overlay.classList.add('visible-overlay');
+        overlay.style.opacity = '1';
+        
+        document.getElementById('ascension-left').classList.remove('-translate-x-10');
+        document.getElementById('ascension-left').classList.add('translate-x-0');
+        document.getElementById('ascension-bottom').classList.remove('translate-y-10');
+        document.getElementById('ascension-bottom').classList.add('translate-y-0');
+        document.getElementById('command-deck').style.opacity = '0';
+        document.getElementById('command-deck').style.pointerEvents = 'none';
+        document.getElementById('resonance-container').style.opacity = '0';
+        document.getElementById('system-hint').style.opacity = '0';
+        document.getElementById('quick-summon-panel').style.opacity = '0';
+        document.getElementById('quick-summon-panel').style.pointerEvents = 'none';
+        
+        const iconEl = document.getElementById('ascension-icon');
+        iconEl.setAttribute('data-lucide', data.icon);
+        lucide.createIcons();
+        
+        const quoteEl = document.getElementById('ascension-quote');
+        const loaderEl = document.getElementById('quote-loader');
+        const titleEl = document.getElementById('ascension-title');
+        
+        quoteEl.innerText = "";
+        loaderEl.classList.remove('hidden');
+        
+        const taskNames = activeStars.map(s => s.name).join(", ");
+        const prompt = `You are a mystical cosmic entity. The user has completed a project containing these tasks: ${taskNames}. Generate two things: 1. A short, mythic title for this constellation (3-5 words, uppercase). 2. A profound 1-sentence philosophical quote (max 15 words) about this achievement. Return format: JSON with keys "title" and "quote".`;
+        
+        const result = await callGemini(prompt);
+        loaderEl.classList.add('hidden');
+        
+        let finalTitle = "HARMONY RESTORED";
+        let finalQuote = data.text;
+
+        if (result) {
+            try {
+                const parsed = JSON.parse(result.replace(/```json/g, '').replace(/```/g, '').trim());
+                if(parsed.title) finalTitle = parsed.title;
+                if(parsed.quote) finalQuote = parsed.quote;
+            } catch(e) {}
+        }
+        titleEl.innerText = finalTitle;
+        quoteEl.innerText = `"${finalQuote}"`;
+    }
+
+    function finalizeAscension() {
+        const currentProject = projects.find(p => p.id === currentProjectId);
+        const title = document.getElementById('ascension-title').innerText;
+        let activeStars = getStars();
+        
+        const starData = activeStars.map(s => ({
+            x: (s.x / width) * 100, 
+            y: (s.y / height) * 100,
+            color: s.color,
+            name: s.name
+        }));
+
+        archive.push({
+            id: Date.now(),
+            name: title,
+            originalName: currentProject.name,
+            starsCount: currentProject.stars.length,
+            date: new Date().toLocaleDateString(),
+            starData: starData,
+            tasks: activeStars.map(s => s.name)
+        });
+        
+        document.getElementById('archive-count').innerText = archive.length;
+        
+        isAscended = false;
+        
+        const overlay = document.getElementById('ascension-overlay');
+        overlay.style.opacity = '0';
+        overlay.classList.remove('visible-overlay');
+        overlay.classList.add('invisible-overlay');
+        
+        document.getElementById('ascension-left').classList.add('-translate-x-10');
+        document.getElementById('ascension-left').classList.remove('translate-x-0');
+        document.getElementById('ascension-bottom').classList.add('translate-y-10');
+        document.getElementById('ascension-bottom').classList.remove('translate-y-0');
+        document.getElementById('command-deck').style.opacity = '1';
+        document.getElementById('command-deck').style.pointerEvents = 'auto';
+        document.getElementById('resonance-container').style.opacity = '1';
+        document.getElementById('system-hint').style.opacity = '1';
+        document.getElementById('quick-summon-panel').style.opacity = '1';
+        document.getElementById('quick-summon-panel').style.pointerEvents = 'auto';
+
+        currentProject.stars = [];
+        currentProject.stars.push(new Star("~New Star~", "spirit", CONFIG.colors.spirit, 2, centerX, centerY));
+        updateProgress();
+    }
+
+    function resetUniverse() {
+        isAscended = false;
+        setStars([]);
+        updateProgress();
+        
+        const overlay = document.getElementById('ascension-overlay');
+        overlay.style.opacity = '0';
+        overlay.classList.remove('visible-overlay');
+        overlay.classList.add('invisible-overlay');
+        
+        document.getElementById('ascension-left').classList.add('-translate-x-10');
+        document.getElementById('ascension-left').classList.remove('translate-x-0');
+        document.getElementById('ascension-bottom').classList.add('translate-y-10');
+        document.getElementById('ascension-bottom').classList.remove('translate-y-0');
+        document.getElementById('command-deck').style.opacity = '1';
+        document.getElementById('command-deck').style.pointerEvents = 'auto';
+        document.getElementById('resonance-container').style.opacity = '1';
+        document.getElementById('system-hint').style.opacity = '1';
+
+        document.getElementById('system-hint').innerHTML = `
+            <p class="font-tech text-[10px] tracking-[0.3em] text-emerald-200 uppercase glow-text">
+                <i data-lucide="mouse-pointer-2" class="w-3 h-3 inline-block mr-2 relative -top-[1px]"></i>
+                Drag to Arrange • Click to Ignite
+            </p>`;
+
+        addStar("~Edit StarTask~", "spirit", CONFIG.colors.spirit, 2, centerX, centerY);
+    }
+    
+    function toggleProjectMenu() { document.getElementById('project-menu').classList.toggle('hidden'); renderProjectList(); }
+    
+    function renderProjectList() {
+        const list = document.getElementById('project-list');
+        list.innerHTML = '';
+        projects.forEach(p => {
+            const isActive = p.id === currentProjectId;
+            const div = document.createElement('div');
+            div.className = `p-3 rounded-lg flex justify-between items-center cursor-pointer transition ${isActive ? 'bg-emerald-500/20 border border-emerald-500/50' : 'hover:bg-white/5 border border-transparent'}`;
+            div.onclick = () => switchProject(p.id);
+            div.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="w-2 h-2 rounded-full ${isActive ? 'bg-orange-400 shadow-[0_0_8px_#fb923c]' : 'bg-gray-600'}"></div>
+                    <div>
+                        <div class="text-xs font-tech text-white">${p.name}</div>
+                        <div class="text-[9px] text-gray-400">${p.stars.length} Stars</div>
+                    </div>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function createNewProject() {
+        const newId = Date.now();
+        const newProject = {
+            id: newId,
+            name: `Orbit ${projects.length + 1}`,
+            stars: [new Star("~New Star~", "spirit", CONFIG.colors.spirit, 2, centerX, centerY)],
+            icon: 'orbit',
+            color: 'emerald'
+        };
+        projects.push(newProject);
+        switchProject(newId);
+        toggleProjectMenu();
+    }
+
+    function switchProject(id) {
+        currentProjectId = id;
+        const p = projects.find(p => p.id === id);
+        document.getElementById('current-project-name').innerText = p.name.toUpperCase();
+        const colorMap = {
+            'emerald': 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300',
+            'amber': 'bg-amber-500/20 border-amber-500/30 text-amber-300',
+            'rose': 'bg-rose-500/20 border-rose-500/30 text-rose-300',
+            'indigo': 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300',
+            'cyan': 'bg-cyan-500/20 border-cyan-500/30 text-cyan-300'
+        };
+        const container = document.getElementById('project-icon-container');
+        container.className = `p-2 rounded-lg border transition-colors ${colorMap[p.color] || colorMap['emerald']}`;
+        const iconEl = document.getElementById('project-main-icon');
+        iconEl.setAttribute('data-lucide', p.icon);
+        lucide.createIcons();
+
+        isAscended = false; 
+        updateProgress();
+        document.getElementById('project-menu').classList.add('hidden');
+    }
+
+    function toggleLibrary() {
+        const modal = document.getElementById('library-modal');
+        const isHidden = modal.classList.contains('invisible-overlay');
+        
+        if (isHidden) {
+            modal.classList.remove('invisible-overlay');
+            modal.classList.add('visible-overlay');
+            modal.style.opacity = '1';
+            renderLibrary();
+            
+            const ffContainer = document.getElementById('fireflies');
+            ffContainer.innerHTML = '';
+            for(let i=0; i<20; i++) {
+                const ff = document.createElement('div');
+                ff.className = 'firefly';
+                ff.style.left = Math.random() * 100 + '%';
+                ff.style.top = Math.random() * 100 + '%';
+                ff.style.animation = `firefly-move ${10 + Math.random() * 10}s infinite linear`;
+                ff.style.animationDelay = Math.random() * 5 + 's';
+                ffContainer.appendChild(ff);
+            }
+
+        } else {
+            modal.classList.remove('visible-overlay');
+            modal.classList.add('invisible-overlay');
+            modal.style.opacity = '0';
+        }
+    }
+
+    function renderLibrary() {
+        const grid = document.getElementById('library-grid');
+        grid.innerHTML = '';
+        
+        if (archive.length === 0) {
+            grid.innerHTML = `<div class="col-span-full text-center text-gray-500 font-tech mt-20">THE GARDEN AWAITS YOUR LIGHT</div>`;
+            return;
+        }
+
+        archive.forEach(item => {
+            const card = document.createElement('div');
+            card.className = "library-card glass-panel p-6 rounded-2xl border border-white/10 hover:border-white/30 group relative overflow-hidden flex flex-col justify-between interactive cursor-pointer";
+            
+            let svgContent = '';
+            if (item.starData && item.starData.length > 0) {
+                let minX = 100, maxX = 0, minY = 100, maxY = 0;
+                item.starData.forEach(s => {
+                    if (s.x < minX) minX = s.x;
+                    if (s.x > maxX) maxX = s.x;
+                    if (s.y < minY) minY = s.y;
+                    if (s.y > maxY) maxY = s.y;
+                });
+                
+                const scaleX = 80 / (maxX - minX || 1);
+                const scaleY = 80 / (maxY - minY || 1);
+
+                for(let i=0; i<item.starData.length; i++) {
+                    for(let j=i+1; j<item.starData.length; j++) {
+                        const s1 = item.starData[i];
+                        const s2 = item.starData[j];
+                        const x1 = 10 + (s1.x - minX) * scaleX;
+                        const y1 = 10 + (s1.y - minY) * scaleY;
+                        const x2 = 10 + (s2.x - minX) * scaleX;
+                        const y2 = 10 + (s2.y - minY) * scaleY;
+                        svgContent += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,0.2)" stroke-width="1" />`;
+                    }
+                }
+                
+                item.starData.forEach(s => {
+                    const x = 10 + (s.x - minX) * scaleX;
+                    const y = 10 + (s.y - minY) * scaleY;
+                    svgContent += `<circle cx="${x}" cy="${y}" r="3" fill="${s.color}" />`;
+                });
+            }
+
+            const tasksPreview = item.tasks.slice(0, 3).join(", ") + (item.tasks.length > 3 ? "..." : "");
+            const allTasksList = item.tasks.map(t => `<li class="text-xs text-gray-300 mb-1">• ${t}</li>`).join("");
+
+            card.innerHTML = `
+                <div class="absolute -top-10 -right-10 w-32 h-32 bg-emerald-500/20 rounded-full blur-3xl group-hover:bg-orange-500/20 transition"></div>
+                
+                <div class="h-24 w-full mb-4 flex items-center justify-center opacity-70 group-hover:opacity-100 transition">
+                    <svg viewBox="0 0 100 100" class="w-24 h-24 overflow-visible">
+                        ${svgContent}
+                    </svg>
+                </div>
+
+                <div>
+                    <div class="text-[10px] font-tech text-gray-400 mb-1">${item.date}</div>
+                    <h3 class="font-header text-lg text-white mb-2 group-hover:text-amber-200 transition">${item.name}</h3>
+                    <div class="text-xs text-gray-500 font-tech uppercase tracking-wider mb-2">ORIGIN: ${item.originalName}</div>
+                    
+                    <div class="task-preview text-xs text-gray-400 italic mb-2">
+                        "${tasksPreview}"
+                    </div>
+                    
+                    <div class="expanded-content hidden mt-4 pt-4 border-t border-white/10">
+                        <h4 class="font-tech text-xs text-emerald-300 mb-2 uppercase">Components:</h4>
+                        <ul class="max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+                            ${allTasksList}
+                        </ul>
+                    </div>
+                </div>
+            `;
+            
+            card.onclick = (e) => {
+                card.classList.toggle('expanded');
+                const preview = card.querySelector('.task-preview');
+                const content = card.querySelector('.expanded-content');
+                if (card.classList.contains('expanded')) {
+                    preview.classList.add('hidden');
+                    content.classList.remove('hidden');
+                } else {
+                    preview.classList.remove('hidden');
+                    content.classList.add('hidden');
+                }
+            };
+            
+            const expandedContent = card.querySelector('.expanded-content');
+            if (expandedContent) {
+                expandedContent.addEventListener('click', (e) => e.stopPropagation());
+                expandedContent.addEventListener('mousedown', (e) => e.stopPropagation());
+            }
+
+            grid.appendChild(card);
+        });
+    }
+
+    function deleteStar(index) {
+        let activeStars = getStars();
+        const s = activeStars[index];
+        createBurst(s.x, s.y, '#ef4444');
+        activeStars.splice(index, 1);
+        updateProgress();
+        showToast("Star Vanished");
+    }
+    
+    function openProjectSettings() {
+        const p = projects.find(pr => pr.id === currentProjectId);
+        tempProjectSettings = { name: p.name, color: p.color, icon: p.icon };
+        document.getElementById('project-name-input').value = p.name;
+        const modal = document.getElementById('project-settings-modal');
+        modal.classList.remove('invisible-overlay');
+        modal.classList.add('visible-overlay');
+        modal.style.opacity = '1';
+    }
+    
+    function closeProjectSettings() {
+        const modal = document.getElementById('project-settings-modal');
+        modal.style.opacity = '0';
+        modal.classList.remove('visible-overlay');
+        modal.classList.add('invisible-overlay');
+    }
+    
+    let tempProjectSettings = { name: '', color: '', icon: '' };
+    function setProjectColor(c) { tempProjectSettings.color = c; }
+    function setProjectIcon(i) { tempProjectSettings.icon = i; }
+    
+    function saveProjectSettings() {
+        const p = projects.find(pr => pr.id === currentProjectId);
+        p.name = document.getElementById('project-name-input').value || p.name;
+        p.color = tempProjectSettings.color || p.color;
+        p.icon = tempProjectSettings.icon || p.icon;
+        document.getElementById('current-project-name').innerText = p.name.toUpperCase();
+        const iconEl = document.getElementById('project-main-icon');
+        iconEl.setAttribute('data-lucide', p.icon);
+        lucide.createIcons();
+        const colorMap = {
+            'emerald': 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300',
+            'amber': 'bg-amber-500/20 border-amber-500/30 text-amber-300',
+            'rose': 'bg-rose-500/20 border-rose-500/30 text-rose-300',
+            'indigo': 'bg-indigo-500/20 border-indigo-500/30 text-indigo-300',
+            'cyan': 'bg-cyan-500/20 border-cyan-500/30 text-cyan-300'
+        };
+        const container = document.getElementById('project-icon-container');
+        container.className = `p-2 rounded-lg border transition-colors ${colorMap[p.color] || colorMap['emerald']}`;
+        closeProjectSettings();
+        showToast("ORBIT PARAMETERS UPDATED");
+    }
+
+    function createBurst(x, y, color) {
+        for(let i=0; i<8; i++) {
+             particles.push(new Particle(x, y, color)); 
+        } 
+    }
+
+    // --- MAIN ANIMATION LOOP ---
+    for(let i=0; i<50; i++) particles.push(new Particle());
+    // Initial Setup - force center placement
+    projects[0].stars.push(new Star("~Edit StarTask~", "spirit", CONFIG.colors.spirit, 2, window.innerWidth/2, window.innerHeight/2));
+    updateProgress();
+    
+    window.addEventListener('load', () => {
+        initLayout();
+        setQuickEnergy('water'); 
+    });
+
+    function animate() {
+        // Gradient update: Deep Cosmic Green -> Solar Orange
+        const gradient = ctx.createLinearGradient(0, 0, width, height);
+        gradient.addColorStop(0, '#021a12'); 
+        gradient.addColorStop(1, '#ff8c42'); 
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            particles[i].update();
+            particles[i].draw();
+            if (particles[i].life <= 0) particles.splice(i, 1);
+        }
+        drawConnections();
+        
+        let activeStars = getStars();
+        activeStars.forEach((star) => { star.update(activeStars); star.draw(); });
+        
+        requestAnimationFrame(animate);
+    }
+    animate();
+</script>
+</body>
+</html>
